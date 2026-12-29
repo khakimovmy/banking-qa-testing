@@ -1,0 +1,61 @@
+name: Banking QA Pipeline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression-testing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install Newman
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Start Docker containers
+        run: docker compose up -d --build
+
+      - name: Initialize database
+        run: |
+          docker compose exec -T app python init_db.py
+          docker compose exec -T app python seed_db.py
+
+      - name: Wait for API
+        run: |
+          curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/health
+
+      - name: Run regression tests
+        run: |
+          mkdir -p reports
+          newman run postman/banking_regression.postman_collection.json \
+            -e postman/local.postman_environment.json \
+            -r "cli,htmlextra" \
+            --reporter-htmlextra-export reports/ci_report.html
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-test-report
+          path: reports/ci_report.html
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop containers
+        if: always()
+        run: docker compose down -v

@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: banking_qa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: qa_test_password
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d banking_qa"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: banking_qa
+      DB_USER: postgres
+      DB_PASSWORD: qa_test_password
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

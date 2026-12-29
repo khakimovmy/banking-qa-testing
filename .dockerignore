@@ -1,0 +1,7 @@
+.venv/
+.idea/
+.git/
+.env
+__pycache__/
+*.pyc
+reports/
